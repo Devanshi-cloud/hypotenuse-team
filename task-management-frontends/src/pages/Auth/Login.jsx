@@ -32,6 +32,12 @@ const Login = () => {
     setError("")
     setLoading(true)
 
+    if (!formData.email.trim().toLowerCase().endsWith("@hypotenuseanalytics.com")) {
+      setError("Only @hypotenuseanalytics.com email addresses are allowed")
+      setLoading(false)
+      return
+    }
+
     try {
       const userData = await login(formData.email, formData.password)
       // Redirect based on role

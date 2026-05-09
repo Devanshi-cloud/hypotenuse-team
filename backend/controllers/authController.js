@@ -39,8 +39,8 @@ const registerUser = async (req, res) => {
     const { name, email, password, profileImageUrl, role: requestedRole, founderTitle, jobTitle } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!normalizedEmail?.endsWith("@octasence.com")) {
-      return res.status(400).json({ message: "Only @octasence.com email addresses are allowed" });
+    if (!normalizedEmail?.endsWith("@hypotenuseanalytics.com")) {
+      return res.status(400).json({ message: "Only @hypotenuseanalytics.com email addresses are allowed" });
     }
 
     // Check if user already exists
@@ -96,8 +96,8 @@ const loginUser = async (req, res) => {
     const { email, password } = req.body;
     const normalizedEmail = email?.trim().toLowerCase();
 
-    if (!normalizedEmail?.endsWith("@octasence.com")) {
-      return res.status(400).json({ message: "Only @octasence.com email addresses are allowed" });
+    if (!normalizedEmail?.endsWith("@hypotenuseanalytics.com")) {
+      return res.status(400).json({ message: "Only @hypotenuseanalytics.com email addresses are allowed" });
     }
 
     const user = await User.findOne({ email: normalizedEmail }).populate("groups", "name description");

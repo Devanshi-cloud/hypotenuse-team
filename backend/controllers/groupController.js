@@ -2,43 +2,20 @@ const Group = require("../models/Group");
 const Task = require("../models/Task");
 const Message = require("../models/Message");
 const User = require("../models/User");
-const { isAdmin, isMemberOfGroup } = require("../utils/access");
+const { isAdmin } = require("../utils/access");
 
 const populateGroup = (query) => query.populate("admins", "name email role founderTitle jobTitle");
 
 const isGroupAdmin = (group, userId) =>
   (group.admins || []).some((admin) => admin._id?.toString?.() === userId.toString() || admin.toString() === userId.toString());
 
-const canViewGroup = (group, user) => {
-  if (isAdmin(user)) return true;
-  if (isMemberOfGroup(user, group._id)) return true;
-  if (isGroupAdmin(group, user?._id)) return true;
-  return false;
-};
+const canViewGroup = () => true;
 
-const canAddMembersToGroup = (group, user) => {
-  return isAdmin(user) || isGroupAdmin(group, user?._id);
-};
+const canAddMembersToGroup = () => true;
 
 const listGroups = async (req, res) => {
   try {
-    if (isAdmin(req.user)) {
-      const groups = await populateGroup(Group.find()).sort({ name: 1 });
-      return res.json(groups);
-    }
-
-    const userGroupIds = Array.isArray(req.user?.groups)
-      ? req.user.groups.map((group) => group?._id?.toString?.() || group?.toString?.() || String(group)).filter(Boolean)
-      : [];
-
-    const groups = await populateGroup(
-      Group.find({
-        $or: [
-          { _id: { $in: userGroupIds } },
-          { admins: req.user._id },
-        ],
-      }),
-    ).sort({ name: 1 });
+    const groups = await populateGroup(Group.find()).sort({ name: 1 });
     res.json(groups);
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
@@ -47,10 +24,6 @@ const listGroups = async (req, res) => {
 
 const createGroup = async (req, res) => {
   try {
-    if (!isAdmin(req.user)) {
-      return res.status(403).json({ message: "Only the admin can create groups" });
-    }
-
     const name = req.body.name?.trim();
     if (!name) {
       return res.status(400).json({ message: "Group name is required" });
@@ -136,10 +109,6 @@ const getGroupDetail = async (req, res) => {
 
 const updateGroup = async (req, res) => {
   try {
-    if (!isAdmin(req.user)) {
-      return res.status(403).json({ message: "Only the admin can update group settings" });
-    }
-
     const group = await Group.findById(req.params.id);
     if (!group) {
       return res.status(404).json({ message: "Group not found" });

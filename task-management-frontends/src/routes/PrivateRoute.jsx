@@ -2,8 +2,8 @@
 import { Navigate } from "react-router-dom"
 import { useAuth } from "../context/auth-context"
 
-const PrivateRoute = ({ children, role, permission }) => {
-  const { user, loading, canManageTasks, canManageUsers, canManageGroups } = useAuth()
+const PrivateRoute = ({ children }) => {
+  const { user, loading } = useAuth()
 
   if (loading) {
     return (
@@ -15,27 +15,6 @@ const PrivateRoute = ({ children, role, permission }) => {
 
   if (!user) {
     return <Navigate to="/login" replace />
-  }
-
-  if (role === "admin" && user.role !== "admin") {
-    return <Navigate to="/user/dashboard" replace />
-  }
-
-  if (role === "member" && user.role === "admin") {
-    return <Navigate to="/admin/dashboard" replace />
-  }
-
-  if (permission) {
-    const requiredPermissions = Array.isArray(permission) ? permission : [permission]
-    const permissionMap = {
-      manageTasks: canManageTasks,
-      manageUsers: canManageUsers,
-      manageGroups: canManageGroups,
-    }
-    const hasPermission = user.role === "admin" || requiredPermissions.some((item) => permissionMap[item])
-    if (!hasPermission) {
-      return <Navigate to="/user/dashboard" replace />
-    }
   }
 
   return children

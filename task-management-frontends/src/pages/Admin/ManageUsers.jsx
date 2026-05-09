@@ -208,7 +208,7 @@ const ManageUsers = () => {
 
             {!isAdmin && (
               <p style={{ color: "var(--text-light)", marginBottom: "1rem" }}>
-                Only `admin@octasence.com` can create groups.
+                Only `admin@hypotenuseanalytics.com` can create groups.
               </p>
             )}
 
@@ -257,7 +257,7 @@ const ManageUsers = () => {
             <div style={{ display: "grid", gap: "1rem" }}>
               {users.map((person) => {
                 const selectedGroupIds = (person.groups || []).map((group) => group._id || group)
-                const isPrimaryAdmin = person.email === "admin@octasence.com"
+                const isPrimaryAdmin = person.email === "admin@hypotenuseanalytics.com"
 
                 return (
                   <div

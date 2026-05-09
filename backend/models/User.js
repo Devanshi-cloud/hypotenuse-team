@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-const ADMIN_EMAIL = "admin@octasence.com";
+const ADMIN_EMAIL = "admin@hypotenuseanalytics.com";
 
 const UserSchema = new mongoose.Schema(
   {

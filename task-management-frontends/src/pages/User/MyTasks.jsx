@@ -6,37 +6,78 @@ import Navbar from "../../components/Navbar"
 import TaskCard from "../../components/TaskCard"
 import axiosInstance from "../../utils/axiosInstance"
 import { API_PATHS } from "../../utils/apiPaths"
-import { filterOptions } from "../../utils/data"
+import { useAuth } from "../../context/auth-context"
 
 const MyTasks = () => {
+  const { user } = useAuth()
   const [tasks, setTasks] = useState([])
   const [filteredTasks, setFilteredTasks] = useState([])
   const [filter, setFilter] = useState("All")
+  const [query, setQuery] = useState("")
+  const [sortBy, setSortBy] = useState("dueDateAsc")
+  const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchTasks()
-  }, [])
+    if (user?._id) {
+      fetchTasks()
+    }
+  }, [user?._id])
 
   useEffect(() => {
-    if (filter === "All") {
-      setFilteredTasks(tasks)
-    } else {
-      setFilteredTasks(tasks.filter((task) => task.status === filter))
+    const normalizedQuery = query.trim().toLowerCase()
+    let nextTasks = [...tasks]
+    if (filter !== "All") {
+      nextTasks = nextTasks.filter((task) => task.status === filter)
     }
-  }, [filter, tasks])
+    if (normalizedQuery) {
+      nextTasks = nextTasks.filter(
+        (task) =>
+          task.title.toLowerCase().includes(normalizedQuery) ||
+          (task.description || "").toLowerCase().includes(normalizedQuery),
+      )
+    }
+    if (startDate) {
+      const start = new Date(startDate)
+      nextTasks = nextTasks.filter((task) => new Date(task.dueDate) >= start)
+    }
+    if (endDate) {
+      const end = new Date(endDate)
+      end.setHours(23, 59, 59, 999)
+      nextTasks = nextTasks.filter((task) => new Date(task.dueDate) <= end)
+    }
+
+    nextTasks.sort((a, b) => {
+      if (sortBy === "dueDateAsc") return new Date(a.dueDate) - new Date(b.dueDate)
+      if (sortBy === "dueDateDesc") return new Date(b.dueDate) - new Date(a.dueDate)
+      if (sortBy === "createdAtDesc") return new Date(b.createdAt) - new Date(a.createdAt)
+      return a.title.localeCompare(b.title)
+    })
+    setFilteredTasks(nextTasks)
+  }, [filter, tasks, query, sortBy, startDate, endDate])
 
   const fetchTasks = async () => {
     try {
       const response = await axiosInstance.get(API_PATHS.GET_TASKS)
-      setTasks(response.data.tasks || [])
-      setFilteredTasks(response.data.tasks || [])
+      const myTasks = (response.data.tasks || []).filter((task) =>
+        (task.assignedTo || []).some((assignee) => (assignee._id || assignee).toString() === user?._id),
+      )
+      setTasks(myTasks)
+      setFilteredTasks(myTasks)
     } catch (error) {
       console.error("Error fetching tasks:", error)
     } finally {
       setLoading(false)
     }
   }
+
+  const filterOptions = [
+    { label: "All", value: "All" },
+    { label: "Pending", value: "Pending" },
+    { label: "In Progress", value: "In Progress" },
+    { label: "Completed", value: "Completed" },
+  ]
 
   if (loading) {
     return (
@@ -76,6 +117,23 @@ const MyTasks = () => {
               {option.label}
             </button>
           ))}
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr 1fr 1fr", gap: "1rem", marginBottom: "2rem" }}>
+          <input
+            className="input"
+            placeholder="Search by title or description"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select className="input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+            <option value="dueDateAsc">Due date (earliest)</option>
+            <option value="dueDateDesc">Due date (latest)</option>
+            <option value="createdAtDesc">Newest created</option>
+            <option value="titleAsc">Title (A-Z)</option>
+          </select>
+          <input className="input" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <input className="input" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
         </div>
 
         {/* Tasks Grid */}

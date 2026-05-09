@@ -1,70 +1,15 @@
 const Task = require("../models/Task");
 const User = require("../models/User");
 const Group = require("../models/Group");
-const {
-  getUserRank,
-  canCreateAssignedTasks,
-  canCreatePersonalTasks,
-  canAssignFromTo,
-  getVisibleUsersQuery,
-  isAdmin,
-} = require("../utils/access");
+const { getUserRank, isAdmin } = require("../utils/access");
 
-const getManagedGroupIds = async (user) => {
-  if (!user?._id) return [];
-  const groups = await Group.find({ admins: user._id }).select("_id");
-  return groups.map((group) => group._id.toString());
-};
+const canCreateAssignableTasksForUser = async () => true;
+const canCreateGroupTasksForUser = async () => true;
 
-const getCreatableGroupIds = async (user) => {
-  if (isAdmin(user)) {
-    const groups = await Group.find().select("_id");
-    return groups.map((group) => group._id.toString());
-  }
-  return getManagedGroupIds(user);
-};
-
-const canAssignAsGroupAdmin = async (user, target) => {
-  const managedGroupIds = await getManagedGroupIds(user);
-  if (!managedGroupIds.length) return false;
-
-  const targetGroupIds = Array.isArray(target?.groups)
-    ? target.groups.map((group) => normalizeId(group)).filter(Boolean)
-    : [];
-
-  return targetGroupIds.some((groupId) => managedGroupIds.includes(groupId));
-};
-
-const canCreateAssignableTasksForUser = async (user) => {
-  if (canCreateAssignedTasks(user)) return true;
-  const managedGroupIds = await getManagedGroupIds(user);
-  return managedGroupIds.length > 0;
-};
-
-const canCreateGroupTasksForUser = async (user) => {
-  const creatableGroupIds = await getCreatableGroupIds(user);
-  return creatableGroupIds.length > 0;
-};
-
-const getVisibleUsers = async (user) => {
-  const rankUsers = await User.find(getVisibleUsersQuery(user))
-    .select("name email role rank founderTitle jobTitle profileImageUrl")
-    .sort({ rank: 1, name: 1 });
-  const managedGroupIds = await getManagedGroupIds(user);
-  if (!managedGroupIds.length) {
-    return rankUsers;
-  }
-
-  const groupUsers = await User.find({ groups: { $in: managedGroupIds } })
+const getVisibleUsers = async () => {
+  return User.find({})
     .select("name email role rank founderTitle jobTitle profileImageUrl groups")
-    .sort({ rank: 1, name: 1 });
-
-  const usersById = new Map();
-  [...rankUsers, ...groupUsers].forEach((person) => {
-    usersById.set(person._id.toString(), person);
-  });
-
-  return Array.from(usersById.values()).sort((a, b) => getUserRank(a) - getUserRank(b) || a.name.localeCompare(b.name));
+    .sort({ name: 1 });
 };
 
 const normalizeId = (value) => {
@@ -75,45 +20,7 @@ const normalizeId = (value) => {
   return "";
 };
 
-const getVisibleUserIds = async (user) => {
-  const users = await getVisibleUsers(user);
-  return users.map((visibleUser) => visibleUser._id.toString());
-};
-
-const buildTaskVisibilityFilter = async (user, extraFilter = {}) => {
-  const visibleUserIds = await getVisibleUserIds(user);
-  const userGroupIds = Array.isArray(user?.groups) ? user.groups.map((group) => normalizeId(group)).filter(Boolean) : [];
-  const managedGroupIds = await getManagedGroupIds(user);
-  const accessibleGroupIds = [...new Set([...userGroupIds, ...managedGroupIds])];
-  return {
-    ...extraFilter,
-    $or: [
-      { createdBy: user._id },
-      { assignedTo: user._id },
-      { group: { $in: accessibleGroupIds } },
-      {
-        assignedTo: { $in: visibleUserIds },
-      },
-    ],
-  };
-};
-
-const canAccessTask = async (user, task) => {
-  const userId = normalizeId(user?._id || user?.id || user);
-  const createdById = normalizeId(task?.createdBy);
-  if (createdById === userId) return true;
-
-  const assignedIds = (task.assignedTo || []).map((assignee) => normalizeId(assignee)).filter(Boolean);
-  if (assignedIds.includes(userId)) return true;
-
-  const taskGroupId = normalizeId(task?.group);
-  const userGroupIds = Array.isArray(user?.groups) ? user.groups.map((group) => normalizeId(group)).filter(Boolean) : [];
-  const managedGroupIds = await getManagedGroupIds(user);
-  if (taskGroupId && [...userGroupIds, ...managedGroupIds].includes(taskGroupId)) return true;
-
-  const visibleUserIds = await getVisibleUserIds(user);
-  return assignedIds.some((assignedId) => visibleUserIds.includes(assignedId));
-};
+const buildTaskVisibilityFilter = async (extraFilter = {}) => ({ ...extraFilter });
 
 const buildTeamProgress = (tasks, users) => {
   const progressMap = new Map();
@@ -201,75 +108,35 @@ const buildChecklistInsights = async (scope) => {
 
 const validateAssignableUsers = async (user, assignedTo, taskType = "assigned", groupId = "") => {
   if (taskType === "personal") {
-    if (!canCreatePersonalTasks(user)) {
-      return { error: "Not authorized to create personal tasks" };
-    }
-
     return { normalizedAssignedTo: [user._id.toString()], normalizedGroupId: null };
   }
 
   if (taskType === "group") {
-    const creatableGroupIds = await getCreatableGroupIds(user);
-    if (!creatableGroupIds.length) {
-      return { error: "You are not authorized to create group tasks" };
-    }
-
     const normalizedGroupId = normalizeId(groupId);
     if (!normalizedGroupId) {
       return { error: "A group must be selected for a group task" };
     }
-
-    if (!creatableGroupIds.includes(normalizedGroupId)) {
-      return { error: "You can create group tasks only for groups you manage" };
-    }
-
     const members = await User.find({ groups: normalizedGroupId }).select("_id");
-    if (!members.length) {
-      return { error: "Selected group has no members yet" };
-    }
-
     return {
       normalizedAssignedTo: members.map((member) => member._id.toString()),
       normalizedGroupId,
     };
   }
 
-  if (!(await canCreateAssignableTasksForUser(user))) {
-    return { error: "Your rank can only create personal tasks" };
-  }
-
   if (!Array.isArray(assignedTo) || assignedTo.length === 0) {
     return { error: "assignedTo must be a non-empty array of user IDs" };
   }
-
-  const targets = await User.find({ _id: { $in: assignedTo } });
+  const targets = await User.find({ _id: { $in: assignedTo } }).select("_id");
   if (targets.length !== assignedTo.length) {
     return { error: "One or more assignees were not found" };
   }
-
-  const invalidTargetChecks = await Promise.all(
-    targets.map(async (target) => ({
-      target,
-      allowed:
-        target._id.toString() !== user._id.toString() &&
-        (canAssignFromTo(user, target) || (await canAssignAsGroupAdmin(user, target))),
-    })),
-  );
-  const invalidTarget = invalidTargetChecks.find((item) => !item.allowed)?.target;
-  if (invalidTarget) {
-    return { error: "You can assign tasks only to teammates in your allowed level or managed groups" };
-  }
-
   return { normalizedAssignedTo: targets.map((target) => target._id.toString()), normalizedGroupId: null };
 };
 
 const getAssignableUsers = async (req, res) => {
   try {
-    const visibleUsers = await getVisibleUsers(req.user);
-    const creatableGroupIds = await getCreatableGroupIds(req.user);
-    const manageableGroups = creatableGroupIds.length
-      ? await Group.find({ _id: { $in: creatableGroupIds } }).select("name description").sort({ name: 1 })
-      : [];
+    const visibleUsers = await getVisibleUsers();
+    const manageableGroups = await Group.find({}).select("name description").sort({ name: 1 });
     const assignableUsers = visibleUsers
       .map((person) => {
         const serializedPerson = { ...person._doc };
@@ -291,8 +158,8 @@ const getAssignableUsers = async (req, res) => {
 
     res.json({
       currentUser,
-      canCreateAssignedTasks: await canCreateAssignableTasksForUser(req.user),
-      canCreateGroupTasks: manageableGroups.length > 0,
+      canCreateAssignedTasks: true,
+      canCreateGroupTasks: true,
       manageableGroups,
       assignableUsers,
     });
@@ -308,7 +175,7 @@ const getTasks = async (req, res) => {
       filter.status = req.query.status;
     }
 
-    const scopedFilter = await buildTaskVisibilityFilter(req.user, filter);
+    const scopedFilter = await buildTaskVisibilityFilter(filter);
     let tasks = await Task.find(scopedFilter)
       .populate("assignedTo", "name email profileImageUrl role founderTitle jobTitle group")
       .populate("group", "name description")
@@ -320,7 +187,7 @@ const getTasks = async (req, res) => {
       return { ...task._doc, completedTodoCount: completedCount };
     });
 
-    const baseFilter = await buildTaskVisibilityFilter(req.user);
+    const baseFilter = await buildTaskVisibilityFilter();
     const allTasks = await Task.countDocuments(baseFilter);
     const pendingTasks = await Task.countDocuments({ ...baseFilter, status: "Pending" });
     const inProgressTasks = await Task.countDocuments({ ...baseFilter, status: "In Progress" });
@@ -349,10 +216,6 @@ const getTaskById = async (req, res) => {
 
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
-    }
-
-    if (!(await canAccessTask(req.user, task))) {
-      return res.status(403).json({ message: "Not authorized to view this task" });
     }
 
     res.json(task);
@@ -425,14 +288,6 @@ const deleteTask = async (req, res) => {
       return res.status(404).json({ message: "Task not found" });
     }
 
-    if (task.taskType !== "personal" && !(await canCreateAssignableTasksForUser(req.user)) && task.createdBy?.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: "Not authorized to delete tasks" });
-    }
-
-    if (!(await canAccessTask(req.user, task))) {
-      return res.status(403).json({ message: "Not authorized to delete this task" });
-    }
-
     await Task.findByIdAndDelete(req.params.id);
     res.status(200).json({ message: "Task deleted successfully" });
   } catch (error) {
@@ -445,10 +300,6 @@ const updateTaskStatus = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
-    }
-
-    if (!(await canAccessTask(req.user, task))) {
-      return res.status(403).json({ message: "Not authorized to update this task status" });
     }
 
     task.status = req.body.status || task.status;
@@ -471,10 +322,6 @@ const updateTaskChecklist = async (req, res) => {
     const task = await Task.findById(req.params.id);
     if (!task) {
       return res.status(404).json({ message: "Task not found" });
-    }
-
-    if (!(await canAccessTask(req.user, task))) {
-      return res.status(403).json({ message: "Not authorized to update checklist" });
     }
 
     task.todoChecklist = req.body.todoChecklist || [];
@@ -506,7 +353,7 @@ const updateTaskChecklist = async (req, res) => {
 
 const getDashboardData = async (req, res) => {
   try {
-    const scope = await buildTaskVisibilityFilter(req.user);
+    const scope = await buildTaskVisibilityFilter();
     const pendingTasks = await Task.countDocuments({ ...scope, status: "Pending" });
     const completedTasks = await Task.countDocuments({ ...scope, status: "Completed" });
     const totalTasks = await Task.countDocuments(scope);
@@ -546,7 +393,7 @@ const getDashboardData = async (req, res) => {
       .populate("group", "name")
       .select("title status priority dueDate createdAt assignedAt assignedTo taskType progress todoChecklist group");
 
-    const visibleUsers = await getVisibleUsers(req.user);
+    const visibleUsers = await getVisibleUsers();
 
     res.status(200).json({
       statistics: {
@@ -580,8 +427,8 @@ const getDepartmentDashboardData = async (req, res) => getDashboardData(req, res
 
 const getUserDashboardData = async (req, res) => {
   try {
-    const leaderView = await canCreateAssignableTasksForUser(req.user);
-    const scope = leaderView ? await buildTaskVisibilityFilter(req.user) : { assignedTo: req.user._id };
+    const leaderView = true;
+    const scope = await buildTaskVisibilityFilter();
 
     const totalTasks = await Task.countDocuments(scope);
     const pendingTasks = await Task.countDocuments({ ...scope, status: "Pending" });
@@ -617,7 +464,7 @@ const getUserDashboardData = async (req, res) => {
       .populate("group", "name")
       .select("title status priority dueDate createdAt assignedAt assignedTo createdBy progress todoChecklist description group taskType");
 
-    const visibleUsers = await getVisibleUsers(req.user);
+    const visibleUsers = await getVisibleUsers();
     const hierarchyUsers = visibleUsers
       .filter((visibleUser) => visibleUser._id.toString() !== req.user._id.toString())
       .map((visibleUser) => {

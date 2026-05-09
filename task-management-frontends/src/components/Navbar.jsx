@@ -1,11 +1,11 @@
 "use client"
 import { Link, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/auth-context"
-import { LogOut, User, LayoutDashboard, ListTodo, Users, PlusCircle, UserCircle, Layers3, MessageSquare } from "lucide-react"
+import { LogOut, LayoutDashboard, ListTodo, Users, PlusCircle, UserCircle, Layers3, MessageSquare } from "lucide-react"
 import { useState, useRef, useEffect } from "react"
 
 const Navbar = () => {
-  const { user, logout, isAdmin, canManageTasks, canManageUsers, canManageGroups } = useAuth()
+  const { user, logout, isAdmin } = useAuth()
   const navigate = useNavigate()
   const [showProfileMenu, setShowProfileMenu] = useState(false)
   const menuRef = useRef(null)
@@ -27,80 +27,47 @@ const Navbar = () => {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  const showManagerArea = canManageTasks || canManageUsers || canManageGroups
-
   return (
     <nav className="navbar">
       <div className="navbar-brand">
         <Link
-          to={showManagerArea ? "/admin/dashboard" : "/user/dashboard"}
+          to="/admin/dashboard"
           style={{ textDecoration: "none", color: "inherit" }}
         >
-          Octasence Tasks
+          Hypotenuse Analytics Tasks
         </Link>
       </div>
 
       <div className="navbar-menu">
-        {showManagerArea ? (
-          <>
-            {canManageTasks && (
-              <>
-                <Link to="/admin/dashboard" className="navbar-link">
-                  <LayoutDashboard size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                  Dashboard
-                </Link>
-                <Link to="/tasks/create" className="navbar-link">
-                  <PlusCircle size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                  Create Task
-                </Link>
-                <Link to="/admin/manage-tasks" className="navbar-link">
-                  <ListTodo size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                  Task Board
-                </Link>
-                <Link to="/chats" className="navbar-link">
-                  <MessageSquare size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                  Chats
-                </Link>
-                {user?.groups?.[0]?._id && (
-                  <Link to={`/admin/groups/${user.groups[0]._id}`} className="navbar-link">
-                    <Layers3 size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                    My Groups
-                  </Link>
-                )}
-              </>
-            )}
-            {(canManageUsers || canManageGroups) && (
-              <Link to="/admin/manage-users" className="navbar-link">
-                <Users size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                People & Groups
-              </Link>
-            )}
-          </>
-        ) : (
-          <>
-            <Link to="/user/dashboard" className="navbar-link">
-              <LayoutDashboard size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-              Dashboard
-            </Link>
-            <Link to="/user/my-tasks" className="navbar-link">
-              <ListTodo size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-              My Tasks
-            </Link>
-            <Link to="/tasks/create" className="navbar-link">
-              <PlusCircle size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-              Add Task
-            </Link>
-            <Link to="/chats" className="navbar-link">
-              <MessageSquare size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-              Chats
-            </Link>
-            {user?.groups?.[0]?._id && (
-              <Link to={`/admin/groups/${user.groups[0]._id}`} className="navbar-link">
-                <Layers3 size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
-                My Groups
-              </Link>
-            )}
-          </>
+        <Link to="/admin/dashboard" className="navbar-link">
+          <LayoutDashboard size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          Dashboard
+        </Link>
+        <Link to="/admin/manage-tasks" className="navbar-link">
+          <ListTodo size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          All Tasks
+        </Link>
+        <Link to="/user/my-tasks" className="navbar-link">
+          <ListTodo size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          My Tasks
+        </Link>
+        <Link to="/tasks/create" className="navbar-link">
+          <PlusCircle size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          Create Task
+        </Link>
+        <Link to="/chats" className="navbar-link">
+          <MessageSquare size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          Chats
+        </Link>
+        <Link to="/admin/manage-users" className="navbar-link">
+          <Users size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+          People & Groups
+        </Link>
+        {user?.groups?.[0]?._id && (
+          <Link to={`/admin/groups/${user.groups[0]._id}`} className="navbar-link">
+            <Layers3 size={18} style={{ display: "inline", marginRight: "0.25rem" }} />
+            My Groups
+          </Link>
         )}
 
         <div style={{ position: "relative" }} ref={menuRef}>

@@ -39,8 +39,8 @@ const SignUp = () => {
       return
     }
 
-    if (!formData.email.trim().toLowerCase().endsWith("@octasence.com")) {
-      setError("Only @octasence.com email addresses are allowed")
+    if (!formData.email.trim().toLowerCase().endsWith("@hypotenuseanalytics.com")) {
+      setError("Only @hypotenuseanalytics.com email addresses are allowed")
       return
     }
 
@@ -92,7 +92,7 @@ const SignUp = () => {
             Create Account
           </h1>
           <p style={{ color: "var(--text-light)", marginTop: "0.5rem" }}>
-            Use your Octasence work email to create an employee or founder account
+            Use your Hypotenuse Analytics work email to create an employee or founder account
           </p>
         </div>
 
@@ -124,7 +124,7 @@ const SignUp = () => {
               placeholder="Enter your email"
             />
             <small style={{ color: "var(--text-light)", fontSize: "0.75rem" }}>
-              Only @octasence.com email addresses are allowed
+              Only @hypotenuseanalytics.com email addresses are allowed
             </small>
           </div>
 

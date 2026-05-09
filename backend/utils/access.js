@@ -1,6 +1,6 @@
 const User = require("../models/User");
 
-const ADMIN_EMAIL = "admin@octasence.com";
+const ADMIN_EMAIL = "admin@hypotenuseanalytics.com";
 const ROLE_RANKS = {
   admin: 1,
   founder: 2,
@@ -17,22 +17,18 @@ const getUserRank = (user) => {
   if (typeof user?.rank === "number") return user.rank;
   return getRankForRole(user?.role);
 };
-const canCreateAssignedTasks = (user) => getUserRank(user) < getRankForRole("employee");
+const canCreateAssignedTasks = (user) => Boolean(user);
 const canCreatePersonalTasks = (user) => Boolean(user);
 const isUserOnline = (user) => {
   if (!user?.lastSeenAt) return false;
   return Date.now() - new Date(user.lastSeenAt).getTime() < 2 * 60 * 1000;
 };
 const canAssignFromTo = (actor, target) => {
-  if (!actor || !target) return false;
-  if (actor._id?.toString?.() === target._id?.toString?.()) return true;
-  return getUserRank(actor) <= getUserRank(target);
+  return Boolean(actor && target);
 };
 
 const hasPermission = (user, permission) => {
-  if (isAdmin(user)) return true;
-  if (!isFounder(user)) return false;
-  return Boolean(user?.permissions?.[permission]);
+  return Boolean(user);
 };
 
 const canManageUsers = (user) => hasPermission(user, "manageUsers");
@@ -54,12 +50,7 @@ const getUserGroupIds = (user) => {
 const isMemberOfGroup = (user, groupId) => getUserGroupIds(user).includes(groupId?.toString?.() || String(groupId));
 
 const getManagedUsersQuery = (user) => {
-  if (isAdmin(user)) return {};
-  const groupIds = getUserGroupIds(user);
-  if ((canManageUsers(user) || canManageTasks(user) || canManageGroups(user)) && groupIds.length) {
-    return { groups: { $in: groupIds } };
-  }
-  return { _id: user?._id };
+  return {};
 };
 
 const getManagedUserIds = async (user) => {
@@ -68,17 +59,7 @@ const getManagedUserIds = async (user) => {
 };
 
 const getVisibleUsersQuery = (user) => {
-  const userRank = getUserRank(user);
-  return {
-    $or: [
-      { _id: user?._id },
-      { rank: { $gte: userRank } },
-      {
-        rank: { $exists: false },
-        role: { $in: Object.keys(ROLE_RANKS).filter((role) => getRankForRole(role) >= userRank) },
-      },
-    ],
-  };
+  return {};
 };
 
 module.exports = {

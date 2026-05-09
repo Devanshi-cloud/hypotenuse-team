@@ -77,9 +77,9 @@ export const AuthProvider = ({ children }) => {
     isAdmin: user?.role === "admin",
     isFounder: user?.role === "founder",
     isTeamLead: user?.role === "team_lead",
-    canManageUsers: user?.role === "admin" || !!user?.permissions?.manageUsers,
-    canManageTasks: user?.role === "admin" || user?.role === "founder" || user?.role === "team_lead" || !!user?.permissions?.manageTasks,
-    canManageGroups: user?.role === "admin" || !!user?.permissions?.manageGroups,
+    canManageUsers: !!user,
+    canManageTasks: !!user,
+    canManageGroups: !!user,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -125,14 +125,14 @@ const updateUser = async (req, res) => {
 
     const normalizedEmail = email?.trim()?.toLowerCase();
     if (normalizedEmail) {
-      if (!normalizedEmail.endsWith("@octasence.com")) {
-        return res.status(400).json({ message: "Only @octasence.com email addresses are allowed" });
+      if (!normalizedEmail.endsWith("@hypotenuseanalytics.com")) {
+        return res.status(400).json({ message: "Only @hypotenuseanalytics.com email addresses are allowed" });
       }
 
       if (normalizedEmail === ADMIN_EMAIL) {
         user.role = "admin";
       } else if (user.role === "admin" && normalizedEmail !== ADMIN_EMAIL) {
-        return res.status(400).json({ message: "The admin account must use admin@octasence.com" });
+        return res.status(400).json({ message: "The admin account must use admin@hypotenuseanalytics.com" });
       }
 
       user.email = normalizedEmail;
