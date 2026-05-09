@@ -1,5 +1,5 @@
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "https://ias-management-a6k0.onrender.com/api";
+  import.meta.env.VITE_API_URL || "https://hypotenuse-team.onrender.com/api";
 
 export const API_PATHS = {
   // Auth
